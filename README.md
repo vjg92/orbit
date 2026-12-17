@@ -1,15 +1,32 @@
-# Orbit
+# Orbit — Samsung TV Remote for macOS
 
-A frameless SwiftUI remote for Samsung TVs registered with SmartThings. Requires Apple silicon and macOS 15 or later.
+<img src="Preview.png" align="right" width="120" alt="Orbit's frameless TV remote">
 
-![Orbit remote](Preview.png)
+Control a Samsung Smart TV from your Mac with [SmartThings](https://www.smartthings.com/). Orbit is a free SwiftUI app with a frameless remote, keyboard shortcuts and a TV picker.
 
-## Build
+## Build and open
 
-Install Xcode or the Command Line Tools and run `make`. Open `.build/Orbit.app`. Run `make test` to check command mappings and indicator timing and render a preview without contacting a TV.
+On an Apple silicon Mac running macOS 15 or later, install Xcode or the Command Line Tools. Then run:
 
-## Connect
+```sh
+git clone https://github.com/vjg92/orbit.git
+cd orbit
+make
+open .build/Orbit.app
+```
 
-Click the Samsung wordmark to select a TV or enter a [SmartThings personal access token](https://account.smartthings.com/tokens) with device list, read and execute permissions. Orbit stores the token in macOS Keychain. Replace expired tokens in the same panel.
+## Connect your TV
 
-Drag the blank lower section to move the remote. Use arrow keys, Return, Escape and H for navigation. The microphone key toggles mute. Right-click for more controls. Green indicates a successful API response for two seconds. Pulsing amber indicates rate limiting. Streaming shortcuts depend on the TV's installed apps and capabilities.
+1. Add your TV to SmartThings using the mobile app.
+2. [Create a SmartThings personal access token](https://account.smartthings.com/tokens) with permission to list, read and control devices.
+3. Click **SAMSUNG** at the bottom of Orbit, paste the token, click **Connect** and choose your TV.
+
+Orbit stores the token in macOS Keychain and sends commands through the SmartThings cloud. New tokens usually expire after 24 hours. Click **SAMSUNG** to replace the token or switch TVs.
+
+## Controls
+
+Use the arrow keys to navigate, Return to select, Esc to go back and H for Home. The microphone button toggles mute. Right-click for playback controls. Drag the blank area below the streaming buttons to move Orbit.
+
+A green light means SmartThings accepted the command. A pulsing amber light means you’ve hit the rate limit. Streaming shortcuts vary by TV and region.
+
+Orbit is an independent project and is unaffiliated with Samsung.
