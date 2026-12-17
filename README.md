@@ -6,7 +6,7 @@ Control a Samsung Smart TV from your Mac with [SmartThings](https://www.smartthi
 
 **No separate TV pairing prompt.** If you can already control your TV in SmartThings, you don’t need a physical remote to approve Orbit on the TV. Orbit uses your SmartThings account permissions.
 
-## Download
+### Download
 
 [Download Orbit for Mac (.zip)](https://github.com/vjg92/orbit/releases/latest/download/Orbit-macOS-arm64.zip) · [Release notes and checksum](https://github.com/vjg92/orbit/releases/latest)
 
@@ -14,7 +14,7 @@ Requires an Apple silicon Mac with macOS 15 or later. Unzip the download, drag *
 
 Orbit is ad hoc signed and hasn’t been notarized by Apple. If macOS blocks the first launch, review [Apple’s guidance](https://support.apple.com/en-us/102445). If you trust the download, go to **System Settings → Privacy & Security → Open Anyway**.
 
-## Connect your TV
+### Connect your TV
 
 1. If your TV isn’t in SmartThings yet, add it using the mobile app and complete Samsung’s setup.
 2. [Create a SmartThings personal access token](https://account.smartthings.com/tokens) with permission to list, read and control devices.
@@ -22,7 +22,7 @@ Orbit is ad hoc signed and hasn’t been notarized by Apple. If macOS blocks the
 
 Orbit stores the token in macOS Keychain and sends commands through the SmartThings cloud. New tokens usually expire after 24 hours. Click **SAMSUNG** to replace the token or switch TVs.
 
-## How to use Orbit
+### How to use Orbit
 
 **Move the remote** by clicking and holding the blank black area between the streaming buttons and the **SAMSUNG** logo. Drag it anywhere on your screen, then release the mouse or trackpad. Clicking the logo opens settings instead.
 
@@ -41,7 +41,7 @@ Click the buttons as you would on a physical remote. When Orbit is the active ap
 
 Right-click the remote for more controls, including rewind, fast-forward and exit. Streaming shortcuts vary by TV and region.
 
-## What the light means
+### What the light means
 
 Hover over the small light next to the power button to see the latest status.
 
@@ -52,7 +52,7 @@ Hover over the small light next to the power button to see the latest status.
 
 The light stays off when Orbit is idle.
 
-## Build from source (optional)
+### Build from source (optional)
 
 On an Apple silicon Mac running macOS 15 or later, install Xcode or the Command Line Tools. Then run:
 
