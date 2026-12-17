@@ -22,6 +22,36 @@ Orbit is ad hoc signed and hasn’t been notarized by Apple. If macOS blocks the
 
 Orbit stores the token in macOS Keychain and sends commands through the SmartThings cloud. New tokens usually expire after 24 hours. Click **SAMSUNG** to replace the token or switch TVs.
 
+## How to use Orbit
+
+**Move the remote** by clicking and holding the blank black area between the streaming buttons and the **SAMSUNG** logo. Drag it anywhere on your screen, then release the mouse or trackpad. Clicking the logo opens settings instead.
+
+Click the buttons as you would on a physical remote. When Orbit is the active app, you can also use these keyboard shortcuts.
+
+| Action | On the remote | Keyboard |
+| --- | --- | --- |
+| Power | Click the red power button and choose **Power on** or **Power off** | — |
+| Navigate and select | Click the top, bottom, left or right of the ring. Click the centre to select. | Arrow keys, Return |
+| Back and Home | Click the curved arrow or house | Esc, H |
+| Volume and mute | Click + or − on the left. Click the microphone to mute or unmute. | `+`, `-`, M |
+| Change channel | Click the up or down arrow on the right | `]` up, `[` down |
+| TV menu and source | Click **123** for the menu or the overlapping screens for inputs | G, S |
+| Play or pause | Click the play/pause button | Space |
+| Open a streaming app | Click Netflix, Prime Video, Disney+ or Samsung TV Plus | N, V, D, T |
+
+Right-click the remote for more controls, including rewind, fast-forward and exit. Streaming shortcuts vary by TV and region.
+
+## What the light means
+
+Hover over the small light next to the power button to see the latest status.
+
+- **Green for two seconds** means SmartThings accepted the command. Each successful command restarts the timer. The TV may take a moment to respond.
+- **Flashing orange** means SmartThings is temporarily limiting requests. Stop pressing buttons, wait for the light to go out, then try again. Orbit uses the wait time SmartThings provides, or 60 seconds if none is supplied.
+- **Light blue** means Orbit is connecting or sending a command.
+- **Red for five seconds** means something went wrong. Click **SAMSUNG** to read the error.
+
+The light stays off when Orbit is idle.
+
 ## Build from source (optional)
 
 On an Apple silicon Mac running macOS 15 or later, install Xcode or the Command Line Tools. Then run:
@@ -32,11 +62,5 @@ cd orbit
 make
 open .build/Orbit.app
 ```
-
-## Controls
-
-Use the arrow keys to navigate, Return to select, Esc to go back and H for Home. The microphone button toggles mute. Right-click for playback controls. Drag the blank area below the streaming buttons to move Orbit.
-
-A green light means SmartThings accepted the command. A pulsing amber light means you’ve hit the rate limit. Streaming shortcuts vary by TV and region.
 
 Orbit is an independent project and is unaffiliated with Samsung.
