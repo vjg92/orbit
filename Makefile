@@ -1,6 +1,6 @@
 APP = .build/Orbit.app
 SWIFT = xcrun swiftc -target arm64-apple-macosx15.0 -module-cache-path .build/cache
-SOURCES = Sources/Orbit.swift Sources/Remote.swift
+SOURCES = Sources/Orbit.swift Sources/Remote.swift Sources/Local.swift Sources/Wake.swift Sources/WakePanel.swift
 
 .PHONY: build test
 build:

@@ -40,9 +40,9 @@ private struct Wordmark: Shape {
         return mark.applying(.init(scaleX:rect.width/689,y:rect.height/100))
     }
 }
-private struct Grip: NSViewRepresentable {
+private struct WindowSetup: NSViewRepresentable {
     final class Surface: NSView {
-        override func mouseDown(with event:NSEvent) { window?.performDrag(with:event) }
+        override func hitTest(_ point:NSPoint) -> NSView? { nil }
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             guard let window else { return }
@@ -61,6 +61,8 @@ struct Remote: View {
     @ObservedObject var model:Controller
     @State private var secret = ""
     @State private var power = false
+    @State private var waking = false
+    @State private var setupWake = false
     func key(_ action:String,_ icon:String,_ hint:String,_ hot:KeyEquivalent,_ size:CGFloat = 43,_ raised:Bool = true) -> some View {
         Button { model.press(action) } label: {
             Image(systemName:icon).font(.system(size:15,weight:.regular))
@@ -68,7 +70,7 @@ struct Remote: View {
                 .frame(width:size,height:size)
                 .background { if raised { Circle().fill(graphite).overlay(Circle().stroke(edge)).shadow(color:.black.opacity(0.65),radius:2,y:3) } }
                 .frame(width:raised ? size : 60,alignment:action.hasPrefix("volume") ? .leading : .trailing)
-                .contentShape(Rectangle())
+                .contentShape(raised ? AnyShape(Circle()) : AnyShape(Rectangle()))
         }.keyboardShortcut(hot,modifiers:[]).help(hint).accessibilityLabel(hint)
     }
     @ViewBuilder func logo(_ name:String) -> some View {
@@ -135,7 +137,8 @@ struct Remote: View {
                 Image(systemName:"power").foregroundStyle(.red).frame(width:36,height:21).background(face,in:Capsule()).overlay(Capsule().stroke(.black))
             }.popover(isPresented:$power) {
                 VStack {
-                    Button("Power on") { power = false; model.press("on") }
+                    Button("Wake TV (WoL)…") { power = false; waking = true }
+                    Button("Power on via Orbit") { power = false; model.press("on") }
                     Button("Power off") { power = false; model.press("off") }
                 }.buttonStyle(.bordered).padding()
             }.offset(x:-44,y:-34).help("Power").accessibilityLabel("Power")
@@ -201,26 +204,55 @@ struct Remote: View {
                 appKey("Disney+","d").offset(y:22)
             }.frame(height:82)
             Spacer().frame(width:150)
-                #if !CHECK
-                .background(Grip())
-                #endif
             Button { model.setup = true } label: {
                 Wordmark().fill(LinearGradient(colors:[Color(white:0.61),Color(white:0.44)],startPoint:.top,endPoint:.bottom))
                     .frame(width:76,height:11).shadow(color:.black,radius:0.5,y:1)
-                    .frame(width:126,height:76).contentShape(Rectangle())
+                    .frame(width:94,height:32).contentShape(Rectangle())
+                    .padding(.vertical,22)
             }.accessibilityLabel("Samsung TV settings").help("SmartThings settings").disabled(model.sending || model.busy).padding(.bottom,15)
         }.frame(width:150,height:674)
+        .background {
+            Color.clear.contentShape(Rectangle()).gesture(WindowDragGesture())
+                #if !CHECK
+                .background(WindowSetup())
+                #endif
+        }
         .background(LinearGradient(stops:[.init(color:.black,location:0),.init(color:Color(white:0.26),location:0.033),.init(color:Color(white:0.115),location:0.095),.init(color:Color(white:0.09),location:0.89),.init(color:Color(white:0.24),location:0.965),.init(color:.black,location:1)],startPoint:.leading,endPoint:.trailing),in:RoundedRectangle(cornerRadius:7))
         .buttonStyle(Touch()).foregroundStyle(.white).preferredColorScheme(.dark)
         .contextMenu {
             ForEach(["PLAY","PAUSE","REWIND","FF","EXIT","MUTE"],id:\.self) { k in Button(k) { model.press(k) } }
             Button("SmartThings…") { model.setup = true }.disabled(model.sending || model.busy)
         }
-        .sheet(isPresented:$model.setup,onDismiss:{ secret = "" }) {
+        .sheet(isPresented:$waking) { WakePanel() }
+        .sheet(isPresented:$model.setup,onDismiss:{ secret = ""; model.cancelPair() }) {
             VStack(alignment:.leading,spacing:14) {
+                if model.pairing {
+                    Text("Pair \(model.tv?.title ?? "TV")").font(.title2.bold())
+                    if model.verifying { ProgressView().controlSize(.small) }
+                    else {
+                        Text("Use these SmartThings buttons only while the Orbit request is visible on your TV.")
+                        HStack {
+                            ForEach(["LEFT","UP","OK","DOWN","RIGHT"],id:\.self) { key in
+                                Button { model.press(key,approval:true) } label: {
+                                    if key == "OK" { Text("OK") }
+                                    else { Image(systemName:"arrow."+key.lowercased()) }
+                                }.accessibilityLabel(key)
+                            }
+                        }.disabled(model.sending || !model.hasCloud)
+                    }
+                    Button("Cancel pairing") { model.cancelPair(); model.message = "Cancelled" }
+                } else {
                 Text("SmartThings").font(.title2.bold())
-                Text("Use the Samsung account that already controls your TV. Create a token with permission to list devices, read devices and execute device commands.")
-                Link("Create a SmartThings token ↗",destination:URL(string:"https://account.smartthings.com/tokens")!)
+                Button("Wake TV without a token…") { setupWake = true }
+                    .sheet(isPresented:$setupWake) { WakePanel() }
+                VStack(alignment:.leading,spacing:6) {
+                    Link("Create a SmartThings token ↗",destination:URL(string:"https://account.smartthings.com/tokens")!)
+                    Text("Use the Samsung account that controls your TV. Under **Authorized Scopes → Devices**, select only these three permissions.")
+                    ForEach(["List all devices", "See all devices", "Control all devices"], id:\.self) { scope in
+                        Label(scope,systemImage:"checkmark").fontWeight(.medium)
+                    }
+                    Text("Click **Generate Token**, then paste it below.")
+                }.fixedSize(horizontal:false,vertical:true)
                 SecureField("Personal access token",text:$secret)
                 Text("Saved in this Mac’s Keychain. New tokens usually expire after 24 hours. Paste a replacement here to reconnect.").font(.callout).foregroundStyle(.secondary)
                 if !model.devices.isEmpty {
@@ -229,15 +261,30 @@ struct Remote: View {
                         ForEach(model.devices) { Text($0.title).tag($0.id) }
                     }.onChange(of:model.chosen) { _,id in if !id.isEmpty { model.select() } }
                 }
-                Text(model.message).foregroundStyle(model.failed ? Color.orange : Color.secondary)
+                if model.tv != nil {
+                    Divider()
+                    Text("Local Wi-Fi").font(.headline)
+                    if model.hasLocal {
+                        Toggle("Use SmartThings instead",isOn:$model.cloudOnly)
+                        Button("Remove local pairing",role:.destructive) { model.forgetLocal() }
+                    }
+                    Text("Enter this TV’s IP address on your trusted home network. Turn on the TV first.")
+                    HStack {
+                        TextField("TV IP address",text:$model.address)
+                        Button(model.hasLocal ? "Pair again" : "Pair locally") { model.pair() }
+                            .disabled(model.address.isEmpty)
+                    }
+                }
                 HStack {
-                    Button("Forget",role:.destructive) { model.forget(); secret = "" }
+                    Button("Forget cloud",role:.destructive) { model.forget(); secret = "" }
                     Spacer()
                     Button("Close") { model.setup = false }.keyboardShortcut(.cancelAction)
                     Button("Connect") { Task { await model.connect(secret); secret = "" } }
                         .keyboardShortcut(.defaultAction).disabled(secret.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
                 }
-            }.frame(width:340).padding(24).disabled(model.busy).interactiveDismissDisabled(model.busy)
+                }
+                Text(model.message).foregroundStyle(model.failed ? Color.orange : Color.secondary).fixedSize(horizontal:false,vertical:true)
+            }.frame(width:340).padding(24).disabled(model.busy || model.sending).interactiveDismissDisabled(model.busy || model.pairing)
         }
     }
 }

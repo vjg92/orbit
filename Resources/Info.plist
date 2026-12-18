@@ -10,4 +10,5 @@
 <key>CFBundleShortVersionString</key><string>1.0</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>NSPrincipalClass</key><string>NSApplication</string>
+<key>NSLocalNetworkUsageDescription</key><string>Pair with your selected Samsung TV and control it over Wi-Fi.</string>
 </dict></plist>
