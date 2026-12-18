@@ -18,7 +18,13 @@ Orbit is ad hoc signed and hasn’t been notarized by Apple. If macOS blocks the
 
 Orbit 1.1.0 includes experimental local pairing and Wake-on-LAN. Once paired, Orbit uses Wi-Fi by default and can restore the pairing without reading your SmartThings token. Cloud controls still require a valid token.
 
-For local control, [connect to SmartThings](#connect-your-tv) first. Turn on the TV, click **SAMSUNG**, select the TV, then enter its local IP address and click **Pair locally**. Use a trusted home network. Orbit checks that it can reconnect before saving the TV’s pairing token in Keychain.
+For local control, [connect to SmartThings](#connect-your-tv) first. Turn on the TV, click **SAMSUNG**, select the TV, then enter its local IP address and click **Pair locally**. Use a trusted home network. Orbit checks that it can reconnect before saving the TV’s pairing credential in `~/Library/Application Support/Orbit/Pairings`. The file is unencrypted and restricted to your Mac account. Other software running as you can read it. Choose **Remove local pairing** to delete it.
+
+**After pairing your TVs**, you can delete the **Orbit** token on the [SmartThings token page](https://account.smartthings.com/tokens) or let it expire. [New tokens expire 24 hours after creation](https://developer.smartthings.com/docs/getting-started/authorization-and-permissions). Anyone with a copy could control your TV and other authorised devices while the token is valid. If you suspect it leaked, delete it immediately.
+
+Deleting the token leaves local control working. Cloud commands require a valid token. **Disconnect cloud** clears Orbit’s copy only. It doesn’t revoke the token on SmartThings.
+
+**Upgrading from Keychain storage?** Orbit leaves older Keychain entries untouched. Connect to SmartThings and pair once more. You can remove old Orbit entries named `local.orbit.tv` in Keychain Access.
 
 On a Samsung S85F, discovery worked but the TV remained in standby after wake packets were sent. Approval through SmartThings and persistent local control still need testing on hardware.
 
@@ -51,7 +57,7 @@ If you choose **Pair locally**, the TV may ask you to select **Allow**. Try the 
 
 4. Click **Generate Token** and copy the token. In Orbit, click **SAMSUNG**, paste the token, click **Connect** and choose your TV.
 
-Orbit stores the token in macOS Keychain for cloud commands. New tokens usually expire after 24 hours. Click **SAMSUNG** to replace the token or switch TVs.
+Orbit keeps the SmartThings token in memory until you quit or click **Disconnect cloud**. Cloud tokens usually expire after 24 hours. After restarting, only cloud controls require you to paste a valid token again. Click **SAMSUNG** to replace the token or switch TVs.
 
 ### How to use Orbit
 

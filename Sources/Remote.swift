@@ -58,6 +58,7 @@ private struct WindowSetup: NSViewRepresentable {
     func updateNSView(_ view:Surface,context:Context) {}
 }
 struct Remote: View {
+    @Environment(\.openURL) private var openURL
     @ObservedObject var model:Controller
     @State private var secret = ""
     @State private var power = false
@@ -254,7 +255,7 @@ struct Remote: View {
                     Text("Click **Generate Token**, then paste it below.")
                 }.fixedSize(horizontal:false,vertical:true)
                 SecureField("Personal access token",text:$secret)
-                Text("Cloud tokens usually expire after 24 hours. Pair locally to keep using Wi-Fi controls after expiry. Orbit saves tokens in Keychain.").font(.callout).foregroundStyle(.secondary)
+                Text("Cloud tokens stay in memory until you disconnect or quit. Pair locally to reconnect without one. Orbit saves the TV pairing in Application Support.").font(.callout).foregroundStyle(.secondary)
                 if !model.devices.isEmpty {
                     Picker("TV",selection:$model.chosen) {
                         Text("Choose a TV").tag("")
@@ -265,7 +266,7 @@ struct Remote: View {
                     Divider()
                     Text("Local Wi-Fi").font(.headline)
                     if model.hasLocal {
-                        Toggle("Use SmartThings instead",isOn:$model.cloudOnly)
+                        Toggle("Use SmartThings instead",isOn:$model.cloudOnly).disabled(!model.hasCloud)
                         Button("Remove local pairing",role:.destructive) { model.forgetLocal() }
                     }
                     Text("Enter this TV’s IP address on your trusted home network. Turn on the TV first.")
@@ -276,7 +277,7 @@ struct Remote: View {
                     }
                 }
                 HStack {
-                    Button("Forget cloud",role:.destructive) { model.forget(); secret = "" }
+                    Button("Disconnect cloud",role:.destructive) { model.forget(); secret = "" }
                     Spacer()
                     Button("Close") { model.setup = false }.keyboardShortcut(.cancelAction)
                     Button("Connect") { Task { await model.connect(secret); secret = "" } }
@@ -285,6 +286,14 @@ struct Remote: View {
                 }
                 Text(model.message).foregroundStyle(model.failed ? Color.orange : Color.secondary).fixedSize(horizontal:false,vertical:true)
             }.frame(width:340).padding(24).disabled(model.busy || model.sending).interactiveDismissDisabled(model.busy || model.pairing)
+            .alert("Local pairing verified", isPresented:$model.showTokenReminder) {
+                Button("Manage tokens on SmartThings") {
+                    openURL(URL(string:"https://account.smartthings.com/tokens")!)
+                }
+                Button("Let it expire", role:.cancel) {}
+            } message: {
+                Text("Local control no longer needs your SmartThings token. Anyone with a copy could control your TV and other authorised devices while it’s valid.\n\nIf you’ve finished pairing your TVs, delete the Orbit token on SmartThings or let it expire. New tokens expire 24 hours after creation. Cloud controls need a valid token.")
+            }
         }
     }
 }
@@ -294,7 +303,7 @@ struct Remote: View {
     var body: some Scene {
         Window("Orbit",id:"remote") {
             Remote(model:model).containerBackground(.clear,for:.window)
-                .task { await model.start() }
+                .task { model.start() }
         }.windowResizability(.contentSize).windowStyle(.plain)
     }
 }

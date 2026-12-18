@@ -1,5 +1,5 @@
 import SwiftUI
-import Security
+
 
 struct Device: Codable, Identifiable {
     let deviceId: String
@@ -43,30 +43,6 @@ struct Command: Codable {
         }
     }
 }
-enum Vault {
-    static let query: [String:Any] = [kSecClass as String:kSecClassGenericPassword,
-        kSecAttrService as String:"local.orbit.tv", kSecAttrAccount as String:"SmartThings"]
-    static func load(_ account:String = "SmartThings") throws -> String {
-        var q = query
-        q[kSecAttrAccount as String] = account
-        q[kSecReturnData as String] = true
-        var result: CFTypeRef?
-        let status = SecItemCopyMatching(q as CFDictionary,&result)
-        if status == errSecItemNotFound { return "" }
-        guard status == 0, let data = result as? Data else { throw Failure("Keychain unavailable") }
-        return String(decoding:data,as:UTF8.self)
-    }
-    static func save(_ value: String,_ account:String = "SmartThings") throws {
-        var query = Self.query
-        query[kSecAttrAccount as String] = account
-        let fields = [kSecValueData as String: Data(value.utf8)]
-        var status = SecItemUpdate(query as CFDictionary, fields as CFDictionary)
-        if status == errSecItemNotFound {
-            status = SecItemAdd(query.merging(fields){_,v in v} as CFDictionary,nil)
-        }
-        if status != 0 { throw Failure("Couldn’t save to Keychain") }
-    }
-}
 struct Throttle: LocalizedError {
     let delay: Double
     var errorDescription: String? { "Rate limited · retry in \(Int(delay)) seconds" }
@@ -97,6 +73,7 @@ struct Throttle: LocalizedError {
     var tv: Device? { devices.first{$0.id == chosen} }
     @Published var address = ""
     @Published var pairing = false
+    @Published var showTokenReminder = false
     @Published var verifying = false
     @Published var paired = UserDefaults.standard.stringArray(forKey:"pairedTVs") ?? []
     private var local:LocalRemote?
@@ -144,7 +121,7 @@ struct Throttle: LocalizedError {
                 pending = fresh
                 let verified = try await fresh.open(saved:issued)
                 guard current == attempt else { return }
-                try Pairing(host:ip,pin:pin,token:verified,device:tv).save()
+                try store.save(Pairing(host:ip,pin:pin,token:verified,device:tv))
                 if !paired.contains(tv.id) { paired.append(tv.id) }
                 UserDefaults.standard.set(paired,forKey:"pairedTVs")
                 local = fresh
@@ -154,6 +131,7 @@ struct Throttle: LocalizedError {
                 failed = false
                 light(.success)
                 message = "Paired · local reconnection verified"
+                showTokenReminder = hasCloud
             } catch {
                 guard current == attempt else { return }
                 cancelPair()
@@ -163,10 +141,8 @@ struct Throttle: LocalizedError {
     }
     func forgetLocal() {
         guard hasLocal else { return }
-        var query = Vault.query
-        query[kSecAttrAccount as String] = "LAN."+chosen
-        let status = SecItemDelete(query as CFDictionary)
-        guard status == 0 || status == errSecItemNotFound else { report(Failure("Keychain deletion failed")); return }
+        do { try store.remove(chosen) }
+        catch { report(error); return }
         disconnect()
         paired.removeAll { $0 == chosen }
         UserDefaults.standard.set(paired,forKey:"pairedTVs")
@@ -176,12 +152,12 @@ struct Throttle: LocalizedError {
     func deliver(_ key:String,to tv:Device) async throws {
         if local?.socket == nil { disconnect() }
         if local == nil {
-            guard let saved = try Pairing.load(tv.id) else { throw Failure("Pair this TV again") }
+            guard let saved = try store.load(tv.id) else { throw Failure("Pair this TV again") }
             let remote = LocalRemote(host:saved.host,pin:saved.pin)
             do {
                 let updated = try await remote.open(saved:saved.token)
                 if updated != saved.token {
-                    try Pairing(host:saved.host,pin:saved.pin,token:updated,device:tv).save()
+                    try store.save(Pairing(host:saved.host,pin:saved.pin,token:updated,device:tv))
                 }
                 local = remote
             } catch { remote.close(); throw error }
@@ -212,19 +188,22 @@ struct Throttle: LocalizedError {
         default: throw Failure("SmartThings unavailable")
         }
     }
-    func start(loadPairing: (String) throws -> Pairing? = { try Pairing.load($0) },
-               loadCloud: () throws -> String = { try Vault.load() }) async {
-        for id in paired {
-            if let item = try? loadPairing(id), !devices.contains(where:{$0.id == id}) {
-                devices.append(item.device)
+    let store: PairingStore
+    init(store:PairingStore = PairingStore()) { self.store = store }
+
+    func start() {
+        let known = paired
+        paired = []
+        for id in known {
+            do {
+                guard let item = try store.load(id) else { continue }
+                paired.append(id)
+                if !devices.contains(where:{$0.id == id}) { devices.append(item.device) }
                 if id == chosen { address = item.host }
-            }
+            } catch { report(error) }
         }
-        if hasLocal && tv != nil { message = "Local Wi-Fi"; return }
-        do {
-            let saved = try loadCloud()
-            if !saved.isEmpty { await connect(saved,save:false) }
-        } catch { report(error) }
+        if hasLocal { message = "Local Wi-Fi" }
+        else if known.contains(chosen) && !failed { message = "Connect SmartThings and pair again to switch from Keychain." }
     }
     func report(_ error:Error) {
         if let limit = error as? Throttle { light(.limited,seconds:limit.delay) }
@@ -232,7 +211,7 @@ struct Throttle: LocalizedError {
         failed = true
         message = error.localizedDescription
     }
-    func connect(_ input:String,save:Bool = true) async {
+    func connect(_ input:String) async {
         guard !busy, !draining, !pairing else { return }
         busy = true
         light(.idle)
@@ -251,7 +230,6 @@ struct Throttle: LocalizedError {
                 next = page._links?.next?.href
             }
             guard !found.isEmpty else { throw Failure("No TVs found in this account") }
-            if save { try Vault.save(secret) }
             token = secret
             devices = found + devices.filter { d in paired.contains(d.id) && !found.contains(where:{$0.id == d.id}) }
             if tv == nil { chosen = found.count == 1 ? found[0].id : "" }
@@ -263,7 +241,7 @@ struct Throttle: LocalizedError {
         light(.idle)
         cloudOnly = false
         disconnect()
-        address = (try? Pairing.load(chosen))?.host ?? ""
+        address = (try? store.load(chosen))?.host ?? ""
         guard tv != nil else { return }
         UserDefaults.standard.set(chosen,forKey:"tv")
         message = hasLocal ? "Local Wi-Fi" : "Ready"
@@ -272,8 +250,6 @@ struct Throttle: LocalizedError {
     }
     func forget() {
         light(.idle)
-        let code = SecItemDelete(Vault.query as CFDictionary)
-        guard code == 0 || code == errSecItemNotFound else { report(Failure("Keychain deletion failed")); return }
         disconnect()
         devices.removeAll { !paired.contains($0.id) }
         cloudOnly = false

@@ -49,15 +49,34 @@ import SwiftUI
         print("Light timing and reset passed")
         let page = try JSONDecoder().decode(Page.self,from:Data(#"{"items":[{"name":"TV","deviceId":"test","components":[{"id":"main","capabilities":[{"id":"samsungvd.remoteControl"}]}]}]}"#.utf8))
         precondition(page.items[0].caps.contains("samsungvd.remoteControl"))
-        let restored = Controller()
+        let fm = FileManager.default
+        let dir = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at:dir) }
+        let store = PairingStore(directory:dir)
         let tv = page.items[0]
+        for value in ["first","replacement"] {
+            try store.save(Pairing(host:"192.168.1.12",pin:"test",token:value,device:tv))
+            let saved = try store.load(tv.id)
+            precondition(saved?.token == value)
+        }
+        let files = try fm.contentsOfDirectory(at:dir,includingPropertiesForKeys:nil)
+        precondition(files.count == 1)
+        for (url,mode) in [(dir,0o700),(files[0],0o600)] {
+            let attrs = try fm.attributesOfItem(atPath:url.path)
+            precondition(attrs[.posixPermissions] as? Int == mode)
+        }
+        let restored = Controller(store:store)
         restored.paired = [tv.id]
         restored.chosen = tv.id
-        await restored.start(loadPairing: { id in
-            precondition(id == tv.id)
-            return Pairing(host:"192.168.1.12",pin:"test",token:"local-fixture",device:tv)
-        }, loadCloud: { fatalError("Paired startup requested cloud credentials") })
+        restored.start()
         precondition(restored.tv?.id == tv.id && restored.hasLocal && !restored.hasCloud && !restored.cloudOnly)
+        try store.remove(tv.id)
+        try store.remove(tv.id)
+        let missing = Controller(store:store)
+        missing.chosen = tv.id
+        missing.paired = [tv.id]
+        missing.start()
+        precondition(!missing.hasLocal && missing.tv == nil)
         print("Paired startup without SmartThings credentials passed")
         for key in ["UP","DOWN","LEFT","RIGHT","OK","BACK","HOME","SOURCE","MUTE","PLAY","PAUSE","FF","REWIND","PLAY_BACK","EXIT","MENU"] {
             let cmd = Command.make(key)

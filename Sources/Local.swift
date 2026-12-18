@@ -13,13 +13,43 @@ struct Pairing: Codable {
         return parts[0] == 10 || (parts[0] == 192 && parts[1] == 168) ||
             (parts[0] == 172 && (16...31).contains(parts[1]))
     }
-    static func load(_ id:String) throws -> Self? {
-        let raw = try Vault.load("LAN."+id)
-        if raw.isEmpty { return nil }
-        return try JSONDecoder().decode(Self.self,from:Data(raw.utf8))
+}
+
+struct PairingStore {
+    let directory: URL
+    init(directory: URL = URL.applicationSupportDirectory.appending(path:"Orbit/Pairings")) {
+        self.directory = directory
     }
-    func save() throws {
-        try Vault.save(String(decoding:JSONEncoder().encode(self),as:UTF8.self),"LAN."+device.id)
+
+    private func file(_ id:String) -> URL {
+        let key = SHA256.hash(data:Data(id.utf8)).map { String(format:"%02x",$0) }.joined()
+        return directory.appendingPathComponent(key + ".json")
+    }
+
+    func load(_ id:String) throws -> Pairing? {
+        do {
+            let item = try JSONDecoder().decode(Pairing.self,from:Data(contentsOf:file(id)))
+            guard item.device.id == id else { throw Failure("Pairing does not match this TV") }
+            return item
+        } catch CocoaError.fileReadNoSuchFile { return nil }
+    }
+
+    func save(_ item:Pairing) throws {
+        let fm = FileManager.default
+        let permissions: [FileAttributeKey:Any] = [.posixPermissions:0o700]
+        try fm.createDirectory(at:directory,withIntermediateDirectories:true,attributes:permissions)
+        try fm.setAttributes(permissions,ofItemAtPath:directory.path)
+        let destination = file(item.device.id)
+        let temporary = directory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at:temporary) }
+        try JSONEncoder().encode(item).write(to:temporary,options:.withoutOverwriting)
+        try fm.setAttributes([.posixPermissions:0o600],ofItemAtPath:temporary.path)
+        guard rename(temporary.path,destination.path) == 0 else { throw Failure("Cannot save local pairing") }
+    }
+
+    func remove(_ id:String) throws {
+        do { try FileManager.default.removeItem(at:file(id)) }
+        catch CocoaError.fileNoSuchFile { }
     }
 }
 
