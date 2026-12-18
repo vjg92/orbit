@@ -49,6 +49,16 @@ import SwiftUI
         print("Light timing and reset passed")
         let page = try JSONDecoder().decode(Page.self,from:Data(#"{"items":[{"name":"TV","deviceId":"test","components":[{"id":"main","capabilities":[{"id":"samsungvd.remoteControl"}]}]}]}"#.utf8))
         precondition(page.items[0].caps.contains("samsungvd.remoteControl"))
+        let restored = Controller()
+        let tv = page.items[0]
+        restored.paired = [tv.id]
+        restored.chosen = tv.id
+        await restored.start(loadPairing: { id in
+            precondition(id == tv.id)
+            return Pairing(host:"192.168.1.12",pin:"test",token:"local-fixture",device:tv)
+        }, loadCloud: { fatalError("Paired startup requested cloud credentials") })
+        precondition(restored.tv?.id == tv.id && restored.hasLocal && !restored.hasCloud && !restored.cloudOnly)
+        print("Paired startup without SmartThings credentials passed")
         for key in ["UP","DOWN","LEFT","RIGHT","OK","BACK","HOME","SOURCE","MUTE","PLAY","PAUSE","FF","REWIND","PLAY_BACK","EXIT","MENU"] {
             let cmd = Command.make(key)
             precondition(cmd.arguments == [key,"PRESS_AND_RELEASED"] && cmd.command == "send")

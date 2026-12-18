@@ -6,17 +6,25 @@ Control a Samsung Smart TV from your Mac with [SmartThings](https://www.smartthi
 
 **Already using SmartThings?** Orbit’s cloud controls use your existing account permissions without a separate approval prompt on the TV. Turning on a sleeping TV and approving a new local connection are separate steps.
 
-### Testing local pairing and Wake-on-LAN
+### Download
 
-These features are experimental. [Build this branch](#build-from-source-optional) to try them. The stable v1.0.0 download uses SmartThings only.
+[Download Orbit for Mac (.zip)](https://github.com/vjg92/orbit/releases/latest/download/Orbit-macOS-arm64.zip) · [Release notes and checksum](https://github.com/vjg92/orbit/releases/latest)
 
-For local control, connect to SmartThings first. Turn on the TV, click **SAMSUNG**, select the TV, then enter its local IP address and click **Pair locally**. Use a trusted home network. Orbit checks that it can reconnect before saving the TV’s pairing token in Keychain.
+Requires an Apple silicon Mac with macOS 15 or later. Unzip the download, drag **Orbit.app** to **Applications**, then open it. No Xcode or build step required.
+
+Orbit is ad hoc signed and hasn’t been notarized by Apple. If macOS blocks the first launch, review [Apple’s guidance](https://support.apple.com/en-us/102445). If you trust the download, go to **System Settings → Privacy & Security → Open Anyway**.
+
+### Pair locally to avoid daily token renewals
+
+Orbit 1.1.0 includes experimental local pairing and Wake-on-LAN. Once paired, Orbit uses Wi-Fi by default and can restore the pairing without reading your SmartThings token. Cloud controls still require a valid token.
+
+For local control, [connect to SmartThings](#connect-your-tv) first. Turn on the TV, click **SAMSUNG**, select the TV, then enter its local IP address and click **Pair locally**. Use a trusted home network. Orbit checks that it can reconnect before saving the TV’s pairing token in Keychain.
 
 On a Samsung S85F, discovery worked but the TV remained in standby after wake packets were sent. Approval through SmartThings and persistent local control still need testing on hardware.
 
 ### Power controls and Wake-on-LAN
 
-In the test build, the red power button opens a menu with two separate ways to turn on the TV.
+The red power button opens a menu with two separate ways to turn on the TV.
 
 - **Power on via Orbit** and **Power off** send regular remote commands through SmartThings or a paired local connection. Neither command sends a Wake-on-LAN packet.
 - **Wake TV (WoL)** sends a special network packet to the TV’s MAC address. It can only wake a compatible TV from standby. It requires no pairing or token and cannot turn the TV off.
@@ -25,19 +33,11 @@ In the test build, the red power button opens a menu with two separate ways to t
 
 **If Orbit can’t wake the TV**, try the power button in Samsung’s SmartThings mobile app if the TV is already connected to your account. Otherwise, use a compatible physical remote or press the [controller button on the TV](https://www.samsung.com/au/support/tv-audio-video/control-tv-without-remote/). Look underneath the screen near the red standby light, usually in the centre or on the right.
 
-**Wake-on-LAN (WoL) is experimental and isn’t included in v1.0.0.** In the test build, connect your Mac to the TV’s local network, click the red power button, choose **Wake TV (WoL)**, select your TV and click **Wake TV**. No SmartThings token is needed for this step.
+Connect your Mac to the TV’s local network, click the red power button, choose **Wake TV (WoL)**, select your TV and click **Wake TV**. No SmartThings token is needed for this step.
 
 Orbit can sometimes find a TV in standby even when it won’t wake. If the screen stays off, turn the TV on using one of the options above. On supported Samsung models, check **Settings → All Settings → Connections → Network → Expert Settings → Power On with Mobile**. Menu names vary, and enabling this setting doesn’t guarantee WoL will work.
 
-If you choose **Pair locally** in the test build, the TV may ask you to select **Allow**. Try the SmartThings mobile remote or Orbit’s SmartThings arrow and OK buttons if you already have cloud access. If the TV ignores those controls, you may need a physical remote to approve pairing.
-
-### Download
-
-[Download Orbit for Mac (.zip)](https://github.com/vjg92/orbit/releases/latest/download/Orbit-macOS-arm64.zip) · [Release notes and checksum](https://github.com/vjg92/orbit/releases/latest)
-
-Requires an Apple silicon Mac with macOS 15 or later. Unzip the download, drag **Orbit.app** to **Applications**, then open it. No Xcode or build step required.
-
-Orbit is ad hoc signed and hasn’t been notarized by Apple. If macOS blocks the first launch, review [Apple’s guidance](https://support.apple.com/en-us/102445). If you trust the download, go to **System Settings → Privacy & Security → Open Anyway**.
+If you choose **Pair locally**, the TV may ask you to select **Allow**. Try the SmartThings mobile remote or Orbit’s SmartThings arrow and OK buttons if you already have cloud access. If the TV ignores those controls, you may need a physical remote to approve pairing.
 
 ### Connect your TV
 
@@ -51,7 +51,7 @@ Orbit is ad hoc signed and hasn’t been notarized by Apple. If macOS blocks the
 
 4. Click **Generate Token** and copy the token. In Orbit, click **SAMSUNG**, paste the token, click **Connect** and choose your TV.
 
-Orbit stores the token in macOS Keychain and sends commands through the SmartThings cloud. New tokens usually expire after 24 hours. Click **SAMSUNG** to replace the token or switch TVs.
+Orbit stores the token in macOS Keychain for cloud commands. New tokens usually expire after 24 hours. Click **SAMSUNG** to replace the token or switch TVs.
 
 ### How to use Orbit
 
@@ -61,8 +61,8 @@ Click the buttons as you would on a physical remote. When Orbit is the active ap
 
 | Action | On the remote | Keyboard |
 | --- | --- | --- |
-| Power | Click the red power button and choose **Power on** (**Power on via Orbit** in the test build) or **Power off** | — |
-| Wake-on-LAN (test build) | Click the red power button and choose **Wake TV (WoL)** | — |
+| Power | Click the red power button and choose **Power on via Orbit** or **Power off** | — |
+| Wake-on-LAN | Click the red power button and choose **Wake TV (WoL)** | — |
 | Navigate and select | Click the top, bottom, left or right of the ring. Click the centre to select. | Arrow keys, Return |
 | Back and Home | Click the curved arrow or house | Esc, H |
 | Volume and mute | Click + or − on the left. Click the microphone to mute or unmute. | `+`, `-`, M |
@@ -89,7 +89,7 @@ The light stays off when Orbit is idle.
 On an Apple silicon Mac running macOS 15 or later, install Xcode or the Command Line Tools. Then run:
 
 ```sh
-git clone --branch feature/local-pairing https://github.com/vjg92/orbit.git
+git clone https://github.com/vjg92/orbit.git
 cd orbit
 make
 open .build/Orbit.app

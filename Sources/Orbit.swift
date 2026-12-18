@@ -212,16 +212,17 @@ struct Throttle: LocalizedError {
         default: throw Failure("SmartThings unavailable")
         }
     }
-    func start() async {
+    func start(loadPairing: (String) throws -> Pairing? = { try Pairing.load($0) },
+               loadCloud: () throws -> String = { try Vault.load() }) async {
         for id in paired {
-            if let item = try? Pairing.load(id), !devices.contains(where:{$0.id == id}) {
+            if let item = try? loadPairing(id), !devices.contains(where:{$0.id == id}) {
                 devices.append(item.device)
                 if id == chosen { address = item.host }
             }
         }
         if hasLocal && tv != nil { message = "Local Wi-Fi"; return }
         do {
-            let saved = try Vault.load()
+            let saved = try loadCloud()
             if !saved.isEmpty { await connect(saved,save:false) }
         } catch { report(error) }
     }

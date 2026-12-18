@@ -254,7 +254,7 @@ struct Remote: View {
                     Text("Click **Generate Token**, then paste it below.")
                 }.fixedSize(horizontal:false,vertical:true)
                 SecureField("Personal access token",text:$secret)
-                Text("Saved in this Mac’s Keychain. New tokens usually expire after 24 hours. Paste a replacement here to reconnect.").font(.callout).foregroundStyle(.secondary)
+                Text("Cloud tokens usually expire after 24 hours. Pair locally to keep using Wi-Fi controls after expiry. Orbit saves tokens in Keychain.").font(.callout).foregroundStyle(.secondary)
                 if !model.devices.isEmpty {
                     Picker("TV",selection:$model.chosen) {
                         Text("Choose a TV").tag("")
